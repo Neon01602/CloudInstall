@@ -35,7 +35,7 @@ public sealed class MainForm : Form
         auth.Controls.Add(new Label { Text = "API URL", AutoSize = true, Margin = new Padding(3, 9, 3, 3) });
         auth.Controls.Add(api); auth.Controls.Add(email); auth.Controls.Add(password); auth.Controls.Add(login);
 
-        var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, SplitterDistance = 390 };
+        var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, Size = new Size(950, 450), SplitterDistance = 390 };
         var left = new GroupBox { Text = "Your packages", Dock = DockStyle.Fill, Padding = new Padding(8) };
         left.Controls.Add(packages);
         var right = new GroupBox { Text = "Package files", Dock = DockStyle.Fill, Padding = new Padding(8) };
