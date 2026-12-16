@@ -5,7 +5,7 @@ on:
       - "agent/**"
       - "uploader/**"
       - ".github/workflows/windows-agent.yml"
-  workflow_dispatch:
+  workflow_dispatch: # Manual build trigger
 permissions:
   contents: read
 jobs:
