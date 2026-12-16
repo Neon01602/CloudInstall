@@ -105,7 +105,7 @@ public sealed class MainForm : Form
             finally
             {
                 if (!IsDisposed && IsHandleCreated)
-                    BeginInvoke(() => { resume.Enabled = engine.Jobs.Any(j => j.Status != "Completed"); RefreshGrid(); });
+                    BeginInvoke(new Action(() => { resume.Enabled = engine.Jobs.Any(j => j.Status != "Completed"); RefreshGrid(); }));
             }
         });
         status.Text = "Upload worker is running. You can close this window; it will stay in the system tray.";
