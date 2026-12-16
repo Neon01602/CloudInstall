@@ -65,7 +65,8 @@ app.post("/api/packages/:id/uploads/initiate", async (req,res,next) => {
   const fileId=randomUUID();
   db.prepare("INSERT INTO package_files(id,package_id,relative_path,object_key,size_bytes,content_type,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(package_id,relative_path) DO UPDATE SET id=excluded.id,object_key=excluded.object_key,size_bytes=excluded.size_bytes,content_type=excluded.content_type,created_at=excluded.created_at")
    .run(fileId,pkg.id,p.data.relativePath.replaceAll("\\","/"),key,p.data.sizeBytes,p.data.contentType||null,now());
-  res.status(201).json({fileId,key,uploadId:created.UploadId,partSize:64*1024*1024});
+  const partSize = Math.max(64 * 1024 * 1024, Math.ceil(p.data.sizeBytes / 10000 / (1024 * 1024)) * 1024 * 1024);
+  res.status(201).json({fileId,key,uploadId:created.UploadId,partSize});
  } catch(e){next(e);}
 });
 app.post("/api/packages/:id/uploads/:fileId/part-url", async(req,res,next)=>{

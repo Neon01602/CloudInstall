@@ -29,14 +29,14 @@ public sealed class CloudInstallClient : IDisposable
     public CloudInstallClient()
     {
         apiClient.Timeout = TimeSpan.FromSeconds(45);
-        objectClient.Timeout = TimeSpan.FromMinutes(5);
+        objectClient.Timeout = Timeout.InfiniteTimeSpan;
     }
 
     public async Task SignInAsync(string apiBase, string email, string password, CancellationToken cancellationToken = default)
     {
         if (!Uri.TryCreate(apiBase.TrimEnd('/'), UriKind.Absolute, out var baseUri) ||
-            (baseUri.Scheme != Uri.UriSchemeHttps && !(baseUri.IsLoopback && baseUri.Scheme == Uri.UriSchemeHttp)))
-            throw new InvalidOperationException("Enter a valid HTTPS API URL (HTTP is allowed only for localhost).");
+            (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+            throw new InvalidOperationException("Enter a valid HTTP or HTTPS API URL.");
 
         apiClient.BaseAddress = new Uri(baseUri.AbsoluteUri.TrimEnd('/') + "/");
         var response = await apiClient.PostAsJsonAsync("api/auth/login", new { email, password }, json, cancellationToken);
@@ -58,32 +58,53 @@ public sealed class CloudInstallClient : IDisposable
         return result?.Files ?? [];
     }
 
-    public async Task<byte[]> ReadRangeAsync(string packageId, CloudFile file, long offset, int length, string cacheRoot, CancellationToken cancellationToken = default)
+    public async Task<long> ReadRangeAsync(string packageId, CloudFile file, long offset, long requestedLength, string cacheRoot, CancellationToken cancellationToken = default)
     {
-        if (offset < 0 || length < 1 || length > 16 * 1024 * 1024 || offset >= file.SizeBytes || offset + length > file.SizeBytes)
-            throw new ArgumentOutOfRangeException(nameof(length), "Choose a range within the file, up to 16 MiB per request.");
+        if (offset < 0 || offset >= file.SizeBytes || requestedLength < 0 || requestedLength > file.SizeBytes - offset)
+            throw new ArgumentOutOfRangeException(nameof(requestedLength), "Choose a valid byte range within the file. Use 0 for length to read through the end of the file.");
+
+        var length = requestedLength == 0 ? file.SizeBytes - offset : requestedLength;
+        if (length <= 0) throw new ArgumentOutOfRangeException(nameof(requestedLength), "The requested range is empty.");
 
         var folder = Path.Combine(cacheRoot, packageId, file.Id);
         Directory.CreateDirectory(folder);
         var cachePath = Path.Combine(folder, $"{offset}-{length}.bin");
         if (File.Exists(cachePath) && new FileInfo(cachePath).Length == length)
-            return await File.ReadAllBytesAsync(cachePath, cancellationToken);
+            return length;
 
         var readInfo = await apiClient.GetFromJsonAsync<ReadUrlResponse>(
             $"api/packages/{Uri.EscapeDataString(packageId)}/files/{Uri.EscapeDataString(file.Id)}/read-url", json, cancellationToken)
             ?? throw new InvalidOperationException("The API did not return a read URL.");
 
         using var request = new HttpRequestMessage(HttpMethod.Get, readInfo.Url);
-        request.Headers.Range = new RangeHeaderValue(offset, offset + length - 1);
+        request.Headers.Range = new RangeHeaderValue(offset, checked(offset + length - 1));
         using var response = await objectClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.StatusCode != HttpStatusCode.PartialContent && !(offset == 0 && length == file.SizeBytes && response.StatusCode == HttpStatusCode.OK))
+        if (response.StatusCode != HttpStatusCode.PartialContent &&
+            !(offset == 0 && length == file.SizeBytes && response.StatusCode == HttpStatusCode.OK))
             throw new InvalidOperationException($"Object storage did not return the requested byte range (HTTP {(int)response.StatusCode}).");
-        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-        if (bytes.Length != length) throw new InvalidOperationException($"Expected {length:N0} bytes but received {bytes.Length:N0}.");
+
         var tempPath = cachePath + ".tmp";
-        await File.WriteAllBytesAsync(tempPath, bytes, cancellationToken);
-        File.Move(tempPath, cachePath, true);
-        return bytes;
+        try
+        {
+            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var output = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                await input.CopyToAsync(output, 1024 * 1024, cancellationToken);
+                await output.FlushAsync(cancellationToken);
+            }
+
+            var actualLength = new FileInfo(tempPath).Length;
+            if (actualLength != length)
+                throw new InvalidOperationException($"Expected {length:N0} bytes but received {actualLength:N0}.");
+
+            File.Move(tempPath, cachePath, true);
+            return actualLength;
+        }
+        catch
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+            throw;
+        }
     }
 
     public void Dispose() { apiClient.Dispose(); objectClient.Dispose(); }

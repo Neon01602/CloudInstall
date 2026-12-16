@@ -23,7 +23,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: npm install
-        working-directory: api
       - run: node --check src/server.js && node --check src/db.js
         working-directory: api

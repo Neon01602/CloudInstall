@@ -4,14 +4,14 @@ namespace CloudInstall.Agent;
 
 public sealed class MainForm : Form
 {
-    private readonly TextBox api = new() { Text = "https://your-cloudinstall-domain.example", Width = 430 };
+    private readonly TextBox api = new() { Text = "http://13.50.241.205", Width = 430 };
     private readonly TextBox email = new() { PlaceholderText = "Email", Width = 220 };
     private readonly TextBox password = new() { PlaceholderText = "Password", UseSystemPasswordChar = true, Width = 180 };
     private readonly Button login = new() { Text = "Sign in", AutoSize = true };
     private readonly ListBox packages = new() { Dock = DockStyle.Fill };
     private readonly ListBox files = new() { Dock = DockStyle.Fill };
     private readonly TextBox offset = new() { Text = "0", Width = 130 };
-    private readonly TextBox length = new() { Text = "1048576", Width = 130 };
+    private readonly TextBox length = new() { Text = "0", Width = 130 };
     private readonly Button readRange = new() { Text = "Read range into cache", AutoSize = true, Enabled = false };
     private readonly Label status = new() { AutoSize = true, Text = "Sign in to load your cloud packages." };
     private readonly Label cacheInfo = new() { AutoSize = true, Text = $"Cache: {CacheLocation.Root}" };
@@ -45,7 +45,7 @@ public sealed class MainForm : Form
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Padding = new Padding(0, 8, 0, 0) };
         actions.Controls.Add(new Label { Text = "Byte offset", AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
         actions.Controls.Add(offset);
-        actions.Controls.Add(new Label { Text = "Length (max 16 MiB)", AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
+        actions.Controls.Add(new Label { Text = "Length in bytes (0 = to end of file)", AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
         actions.Controls.Add(length);
         actions.Controls.Add(readRange);
 
@@ -96,21 +96,21 @@ public sealed class MainForm : Form
     {
         if (selectedFile is null) return;
         offset.Text = "0";
-        length.Text = Math.Min(selectedFile.SizeBytes, 1024 * 1024).ToString(CultureInfo.InvariantCulture);
+        length.Text = "0";
     }
 
     private async Task ReadRangeAsync()
     {
         if (client is null || selectedPackage is null || selectedFile is null) return;
         if (!long.TryParse(offset.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var start) ||
-            !int.TryParse(length.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var count))
+            !long.TryParse(length.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedLength))
         { status.Text = "Offset and length must be whole numbers."; return; }
 
         readRange.Enabled = false;
         try
         {
-            var bytes = await client.ReadRangeAsync(selectedPackage.Id, selectedFile, start, count, CacheLocation.Root);
-            status.Text = $"Read {bytes.Length:N0} bytes from '{selectedFile.RelativePath}'. Cached locally.";
+            var bytesWritten = await client.ReadRangeAsync(selectedPackage.Id, selectedFile, start, requestedLength, CacheLocation.Root);
+            status.Text = $"Read and cached {bytesWritten:N0} bytes from '{selectedFile.RelativePath}'.";
         }
         catch (Exception ex) { status.Text = ex.Message; }
         finally { readRange.Enabled = selectedFile is not null; }

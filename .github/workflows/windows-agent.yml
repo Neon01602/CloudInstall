@@ -1,8 +1,11 @@
-name: Build Windows Agent
+name: Build CloudInstall Windows Apps and background uploader
 on:
   push:
-    paths: ["agent/**", ".github/workflows/windows-agent.yml"]
-  workflow_dispatch:
+    paths:
+      - "agent/**"
+      - "uploader/**"
+      - ".github/workflows/windows-agent.yml"
+  workflow_dispatch: # Manual build trigger; compile-check refresh
 permissions:
   contents: read
 jobs:
@@ -13,9 +16,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
-      - name: Publish self-contained single-file Windows executable
-        run: dotnet publish agent/CloudInstall.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts
+      - name: Publish Windows package access agent
+        run: dotnet publish agent/CloudInstall.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/agent
+      - name: Publish Windows background uploader
+        run: dotnet publish uploader/CloudInstall.Uploader.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/uploader
       - uses: actions/upload-artifact@v4
         with:
-          name: CloudInstall-Agent-Windows-x64
-          path: artifacts/CloudInstall.Agent.exe
+          name: CloudInstall-Windows-x64
+          path: |
+            artifacts/agent/CloudInstall.Agent.exe
+            artifacts/uploader/CloudInstall.Uploader.exe
