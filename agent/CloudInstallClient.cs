@@ -2,15 +2,16 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace CloudInstall.Agent;
 
-public sealed record CloudPackage(string Id, string Name, long TotalBytes, string CreatedAt)
+public sealed record CloudPackage(string Id, string Name, [property: JsonPropertyName("total_bytes")] long TotalBytes, [property: JsonPropertyName("created_at")] string CreatedAt)
 {
     public override string ToString() => $"{Name}  ({FormatBytes(TotalBytes)})";
     private static string FormatBytes(long value) => value < 1024 ? $"{value} B" : value < 1024L*1024 ? $"{value/1024d:0.0} KB" : value < 1024L*1024*1024 ? $"{value/1024d/1024:0.0} MB" : $"{value/1024d/1024/1024:0.00} GB";
 }
-public sealed record CloudFile(string Id, string RelativePath, long SizeBytes, string? ContentType)
+public sealed record CloudFile(string Id, [property: JsonPropertyName("relative_path")] string RelativePath, [property: JsonPropertyName("size_bytes")] long SizeBytes, [property: JsonPropertyName("content_type")] string? ContentType)
 {
     public override string ToString() => $"{RelativePath}  ({SizeBytes:N0} bytes)";
 }
