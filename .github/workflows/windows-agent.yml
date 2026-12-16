@@ -1,4 +1,4 @@
-name: Build CloudInstall Windows Apps
+name: Build CloudInstall Windows Apps and background uploader
 on:
   push:
     paths:
