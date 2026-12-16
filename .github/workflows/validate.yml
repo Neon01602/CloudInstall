@@ -1,0 +1,29 @@
+name: Validate web and API
+on:
+  push:
+    paths: ["web/**", "api/**", ".github/workflows/validate.yml"]
+  pull_request:
+    paths: ["web/**", "api/**", ".github/workflows/validate.yml"]
+jobs:
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+  api-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install
+        working-directory: api
+      - run: node --check src/server.js && node --check src/db.js
+        working-directory: api
