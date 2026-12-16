@@ -173,7 +173,7 @@ public sealed class UploadEngine : IDisposable
             request.Content.Headers.ContentLength = length;
             using var response = await s3.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             response.EnsureSuccessStatusCode();
-            var etag = response.Headers.ETag?.ToString() ?? response.Headers.TryGetValues("ETag", out var values) ? values.FirstOrDefault() ?? "" : "";
+            var etag = response.Headers.ETag?.ToString();\n            if (string.IsNullOrWhiteSpace(etag) && response.Headers.TryGetValues("ETag", out var values)) etag = values.FirstOrDefault();
             if (string.IsNullOrWhiteSpace(etag)) throw new InvalidOperationException("S3 did not return an ETag for an uploaded part.");
 
             job.Parts.Add(new UploadedPart { PartNumber = number, ETag = etag, Size = length });
